@@ -17,7 +17,7 @@ Docker Compose and Kubernetes manifests are provided for an easy self-hosted
 install. A native desktop app is also available, with no server or database
 to set up. You may also build it from source.
 
-- [Docker](/getting-started/docker/): Docker Compose setup, PostgreSQL included.
+- [Docker](/getting-started/docker/): Docker Compose with SQLite by default or your own PostgreSQL database.
 - [Desktop app](/getting-started/desktop/): macOS, Windows and Linux downloads.
 - [Kubernetes](/getting-started/kubernetes/): manifests for the server and web UI.
 - [Build from source](/getting-started/source/): run the server and web UI yourself.

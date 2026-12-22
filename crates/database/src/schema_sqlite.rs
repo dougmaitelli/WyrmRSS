@@ -27,13 +27,14 @@ diesel::table! {
 diesel::table! {
     use diesel::sql_types::*;
     use crate::models::feed::DisplayModeMapping;
+    use crate::newtypes::FiltersSql;
 
     feeds (id) {
         id -> Integer,
         title -> Text,
         url -> Text,
         ttl -> Integer,
-        filters -> Text,
+        filters -> FiltersSql,
         last_fetched_at -> Nullable<TimestamptzSqlite>,
         created_at -> TimestamptzSqlite,
         folder_id -> Nullable<Integer>,
@@ -192,7 +193,15 @@ diesel::joinable!(feed_icons -> feeds (feed_id));
 diesel::joinable!(feed_webhooks -> feeds (feed_id));
 diesel::joinable!(feed_webhooks -> webhooks (webhook_id));
 diesel::joinable!(feeds -> folders (folder_id));
+diesel::joinable!(feeds -> local_users (user_id));
+diesel::joinable!(folders -> local_users (user_id));
+diesel::joinable!(host_credentials -> local_users (user_id));
+diesel::joinable!(post_archive -> local_users (user_id));
 diesel::joinable!(posts -> feeds (feed_id));
+diesel::joinable!(sessions -> local_users (user_id));
+diesel::joinable!(settings -> local_users (user_id));
+diesel::joinable!(shortcut_overrides -> local_users (user_id));
+diesel::joinable!(webhooks -> local_users (user_id));
 
 diesel::allow_tables_to_appear_in_same_query!(
     expired_posts,

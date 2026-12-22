@@ -15,7 +15,7 @@ software and strives to deliver quality, maintainable software for everyone.
 ## Prerequisites
 
 - Rust (stable toolchain), plus nightly for `rustfmt`
-- PostgreSQL
+- PostgreSQL client development files (such as `libpq-dev`), plus a PostgreSQL server for PostgreSQL tests
 - Node.js
 - pnpm
 - [cargo-machete](https://github.com/bnjbvr/cargo-machete) and
@@ -43,7 +43,7 @@ cp config/wyrm-example.toml config/wyrm.toml
 
 Then edit `config/wyrm.toml`:
 
-- Set `database_connection` to a Postgres database you can write to.
+- Leave `database_connection` commented out to use SQLite at `data/wyrm.db`, or set it to a [PostgreSQL connection string](/configuration/server/#postgresql).
 - Set `port = 3001`. The frontend dev server sends `/api` requests to
   `localhost:3001`.
 - Keep `public_url = "http://localhost:5173"`, the address of the frontend dev
@@ -73,7 +73,8 @@ Open Wyrm at <http://localhost:5173>.
 
 ## Run the tests
 
-Backend tests run against the Postgres database in `config/wyrm.toml`:
+Backend tests run against the Postgres database in `config/wyrm.toml`.
+If you use SQLite locally, set `WYRM_DATABASE_CONNECTION` to a dedicated Postgres test database.
 
 ```bash
 cargo test

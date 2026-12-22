@@ -21,12 +21,6 @@ use wyrm_utils::{error::WyrmError, result::WyrmResult};
 /// - `Radar`: posts don't show on the river. Visible by navigating to the feed directly, and on the
 ///   Radar section. Read/unread status is not tracked.
 #[derive(Default, Clone, Debug, DbEnum, Serialize, Deserialize, ts_rs::TS)]
-// See the note on `ReadMode` in models/settings.rs: sqlite needs the derive to
-// generate its own `DisplayModeMapping` rather than reuse a schema type.
-#[cfg_attr(
-    feature = "postgres",
-    ExistingTypePath = "crate::schema::sql_types::DisplayMode"
-)]
 #[serde(rename_all = "snake_case")]
 #[ts(rename_all = "snake_case", export)]
 pub enum DisplayMode {
@@ -130,7 +124,7 @@ impl Feed {
 
             let feed = diesel::insert_into(feeds::table)
                 .values((form, feeds::folder_id.eq(folder_id)))
-                .returning(Feed::as_returning())
+                .returning(crate::connection::returning::<Feed>())
                 .get_result(conn)
                 .await?;
 
@@ -164,7 +158,7 @@ impl Feed {
 
             let mut query = diesel::update(target)
                 .set((form, folder_id.map(|f| feeds::folder_id.eq(f))))
-                .returning(Feed::as_returning())
+                .returning(crate::connection::returning::<Feed>())
                 .into_boxed();
 
             if let Some(url) = expected_url {
@@ -198,7 +192,7 @@ impl Feed {
     pub async fn delete(pool: &DatabasePool, user_id: UserId, id: FeedId) -> WyrmResult<Self> {
         let mut conn = pool.get().await?;
         diesel::delete(Self::owned(user_id).find(id))
-            .returning(Self::as_returning())
+            .returning(crate::connection::returning::<Self>())
             .get_result(&mut conn)
             .await
             .map_err(WyrmError::from)

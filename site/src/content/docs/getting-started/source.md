@@ -11,7 +11,7 @@ nginx and OpenRC, see [Alpine Linux](/getting-started/alpine/).
 ## Prerequisites
 
 - Rust (stable toolchain)
-- PostgreSQL
+- PostgreSQL client development files (`libpq-dev` on Debian/Ubuntu), even for SQLite. SQLite is bundled; no database server is required.
 - Node.js
 - pnpm
 
@@ -53,7 +53,8 @@ Backend configuration via  `config/wyrm.toml`:
 ```toml
 port = 3001
 public_url = "http://localhost:3000" # required, the URL you open Wyrm on
-database_connection = "postgres://wyrm:wyrm@localhost/wyrm"
+# database_connection = "data/wyrm.db" # SQLite (default)
+# database_connection = "postgres://wyrm:wyrm@localhost/wyrm" # PostgreSQL instead
 database_pool_size = 25      # default 30
 ```
 

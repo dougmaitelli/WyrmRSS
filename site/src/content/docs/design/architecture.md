@@ -12,7 +12,7 @@ for background work. The web UI lives in `web/` and talks to the backend over
 a JSON API under `/api/v1`.
 
 The desktop app in `desktop/src-tauri` runs the same backend crates inside a
-[Tauri](https://tauri.app/) app, with SQLite instead of Postgres.
+[Tauri](https://tauri.app/) app, with SQLite as its only database.
 
 ## Crates
 
@@ -101,21 +101,16 @@ delete expired posts and sessions.
 
 ## Postgres and SQLite
 
-The `database` crate has two features, `postgres` (the default) and
-`sqlite`, and exactly one must be on. They pick the Diesel backend, the
-connection type, the migrations folder and the schema file:
+The standard `wyrm-server` binary supports both backends. At startup the
+[database connection](/configuration/server/#database) selects SQLite
+by default or Postgres explicitly. The `database` crate owns both sets of
+Diesel schemas and migrations:
 
 - Postgres uses `migrations/` and `crates/database/src/schema.rs`.
 - SQLite uses `migrations_sqlite/` and `crates/database/src/schema_sqlite.rs`.
 
-The rest of the code doesn't care which one is on. A few queries that differ
-between the two use helpers in the `database` crate, like the `ci_like!`
-macro for case-insensitive search.
-
-Cargo turns on the union of all features asked of a crate within one
-workspace. If the desktop app were in the root workspace, the `database`
-crate would build with both features at once. So `desktop/src-tauri` is its
-own Cargo workspace.
+The desktop app has its own Cargo workspace in `desktop/src-tauri` so it can
+enable only SQLite without pulling in the server's Postgres dependencies.
 
 ## The desktop app
 

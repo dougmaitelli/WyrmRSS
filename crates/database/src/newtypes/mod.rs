@@ -1,10 +1,10 @@
-#[cfg(feature = "sqlite")]
-use diesel::{backend::Backend, sqlite::Sqlite};
 use diesel::{
+    backend::Backend,
     deserialize::{self, FromSql, FromSqlRow},
     expression::AsExpression,
     serialize::{self, Output, ToSql},
     sql_types::Text,
+    sqlite::Sqlite,
 };
 #[cfg(feature = "postgres")]
 use diesel::{
@@ -16,10 +16,16 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 /// `text[]` on postgres; a JSON string on sqlite, which has no array type.
+#[derive(diesel::sql_types::SqlType, diesel::query_builder::QueryId)]
+#[diesel(sqlite_type(name = "Text"))]
+pub struct FiltersSql;
+
 #[cfg(feature = "postgres")]
-pub type FiltersSql = Array<Nullable<Text>>;
-#[cfg(feature = "sqlite")]
-pub type FiltersSql = Text;
+impl diesel::sql_types::HasSqlType<FiltersSql> for Pg {
+    fn metadata(lookup: &mut Self::MetadataLookup) -> Self::TypeMetadata {
+        <Pg as diesel::sql_types::HasSqlType<Array<Nullable<Text>>>>::metadata(lookup)
+    }
+}
 
 /// A feed's exclusion filters. Newtype because sqlite has no array type, so
 /// storage differs by backend (see `FiltersSql`). `serde(transparent)` keeps
@@ -65,14 +71,14 @@ impl From<Vec<Option<String>>> for Filters {
 #[cfg(feature = "postgres")]
 impl ToSql<FiltersSql, Pg> for Filters {
     fn to_sql<'b>(&'b self, out: &mut Output<'b, '_, Pg>) -> serialize::Result {
-        <Vec<Option<String>> as ToSql<FiltersSql, Pg>>::to_sql(&self.0, out)
+        <Vec<Option<String>> as ToSql<Array<Nullable<Text>>, Pg>>::to_sql(&self.0, out)
     }
 }
 
 #[cfg(feature = "postgres")]
 impl FromSql<FiltersSql, Pg> for Filters {
     fn from_sql(value: PgValue) -> deserialize::Result<Self> {
-        <Vec<Option<String>> as FromSql<FiltersSql, Pg>>::from_sql(value).map(Self)
+        <Vec<Option<String>> as FromSql<Array<Nullable<Text>>, Pg>>::from_sql(value).map(Self)
     }
 }
 
@@ -87,7 +93,7 @@ impl ToSql<FiltersSql, Sqlite> for Filters {
 #[cfg(feature = "sqlite")]
 impl FromSql<FiltersSql, Sqlite> for Filters {
     fn from_sql(value: <Sqlite as Backend>::RawValue<'_>) -> deserialize::Result<Self> {
-        let raw = <String as FromSql<FiltersSql, Sqlite>>::from_sql(value)?;
+        let raw = <String as FromSql<Text, Sqlite>>::from_sql(value)?;
         Ok(Self(serde_json::from_str(&raw)?))
     }
 }

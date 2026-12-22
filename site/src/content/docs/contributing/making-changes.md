@@ -53,11 +53,15 @@ in alphabetical order, and `code.rs` sorted by code.
 
 ## Database migrations
 
-Wyrm supports Postgres for the server and SQLite for the desktop app, so every
-schema change needs two migrations:
+The server supports Postgres and SQLite, and the desktop app uses SQLite.
+Every schema change needs two migrations:
 
 - `migrations/` for Postgres
 - `migrations_sqlite/` for SQLite
+
+The SQLite schema is shared. `migrations_sqlite_server/` runs afterward on
+the server only, for server-specific defaults such as requiring first-run setup.
+Use unique migration versions across both SQLite directories.
 
 Create them with the [diesel CLI](https://diesel.rs/guides/getting-started),
 built with both backends:
@@ -74,7 +78,7 @@ diesel migration generate <description>
 diesel migration run --database-url postgres://wyrm:wyrm@localhost/wyrm
 ```
 
-Use the same database URL as in `config/wyrm.toml`.
+Use a development Postgres database, even if you normally run Wyrm with SQLite.
 
 Generate the SQLite migration, write its SQL, then regenerate
 `crates/database/src/schema_sqlite.rs`:

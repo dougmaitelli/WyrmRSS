@@ -39,7 +39,7 @@ echo
 echo "== migrations =="
 cd "$repo_root"
 echo "-- formatting migrations with pg_format --"
-find migrations migrations_sqlite -type f -name '*.sql' -exec pg_format -i {} +
+find migrations migrations_sqlite migrations_sqlite_server -type f -name '*.sql' -exec pg_format -i {} +
 
 echo
 echo "== frontend =="

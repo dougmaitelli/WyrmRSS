@@ -16,19 +16,21 @@
      }
  }
  
-@@ -25,17 +25,20 @@
+@@ -25,17 +25,21 @@
  }
  
  diesel::table! {
 +    use diesel::sql_types::*;
 +    use crate::models::feed::DisplayModeMapping;
++    use crate::newtypes::FiltersSql;
 +
      feeds (id) {
          id -> Integer,
          title -> Text,
          url -> Text,
          ttl -> Integer,
-         filters -> Text,
+-        filters -> Text,
++        filters -> FiltersSql,
 -        last_fetched_at -> Nullable<Timestamp>,
 -        created_at -> Timestamp,
 +        last_fetched_at -> Nullable<TimestamptzSqlite>,
@@ -40,7 +42,7 @@
          last_error -> Nullable<Text>,
          etag -> Nullable<Text>,
          last_modified -> Nullable<Text>,
-@@ -52,22 +55,28 @@
+@@ -52,22 +56,28 @@
  }
  
  diesel::table! {
@@ -72,7 +74,7 @@
          feed_poll_interval_secs -> Integer,
          http_timeout_secs -> Integer,
          http_connect_timeout_secs -> Integer,
-@@ -86,9 +95,9 @@
+@@ -86,9 +96,9 @@
          password_hash -> Nullable<Text>,
          oidc_subject -> Nullable<Text>,
          is_admin -> Bool,
@@ -84,7 +86,7 @@
      }
  }
  
-@@ -96,10 +105,10 @@
+@@ -96,10 +106,10 @@
          title -> Nullable<Text>,
          url -> Nullable<Text>,
          authors -> Nullable<Text>,
@@ -97,7 +99,7 @@
          user_id -> Integer,
      }
  }
-@@ -111,14 +120,14 @@
+@@ -111,14 +121,14 @@
          title -> Nullable<Text>,
          url -> Nullable<Text>,
          authors -> Nullable<Text>,
@@ -115,7 +117,7 @@
          thumbnail_url -> Nullable<Text>,
      }
  }
-@@ -126,19 +135,25 @@
+@@ -126,19 +136,25 @@
  diesel::table! {
 +    use diesel::sql_types::*;
 +    use crate::models::session::AuthMethodMapping;
@@ -146,7 +148,7 @@
          expire_read_after_days -> Nullable<Integer>,
          expire_unread_after_days -> Nullable<Integer>,
          read_delay_secs -> Integer,
-@@ -154,13 +169,16 @@
+@@ -154,13 +170,16 @@
  }
  
  diesel::table! {

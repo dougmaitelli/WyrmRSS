@@ -9,11 +9,6 @@ use wyrm_utils::{error::WyrmError, result::WyrmResult};
 /// A way to sign in. Lists the methods enabled on this instance and records how each session signed
 /// in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, DbEnum, Serialize, ts_rs::TS)]
-// SQLite uses a generated `AuthMethodMapping` instead, see the note on `ReadMode`.
-#[cfg_attr(
-    feature = "postgres",
-    ExistingTypePath = "crate::schema::sql_types::AuthMethod"
-)]
 #[serde(rename_all = "snake_case")]
 #[ts(rename_all = "snake_case", export)]
 pub enum AuthMethod {
@@ -40,7 +35,7 @@ impl Session {
         let mut conn = pool.get().await?;
         diesel::insert_into(sessions::table)
             .values(&form)
-            .returning(Self::as_returning())
+            .returning(crate::connection::returning::<Self>())
             .get_result(&mut conn)
             .await
             .map_err(WyrmError::from)
@@ -87,7 +82,7 @@ impl Session {
             sessions::last_seen_at.eq(now),
             sessions::expires_at.eq(expires_at),
         ))
-        .returning(Self::as_returning())
+        .returning(crate::connection::returning::<Self>())
         .get_result(&mut conn)
         .await
         .optional()
@@ -132,6 +127,7 @@ impl Session {
 
 #[derive(Insertable)]
 #[diesel(table_name = crate::schema::sessions)]
+#[diesel(treat_none_as_default_value = false)]
 #[diesel(check_for_backend(crate::Backend))]
 pub struct SessionInsertForm {
     pub user_id: UserId,

@@ -7,8 +7,11 @@
 ## no path, query or credentials.
 public_url = "http://localhost:5173"
 
-## Optional: PostgreSQL connection
-database_connection = "postgres://wyrm:wyrm@localhost/wyrm"
+## Optional: SQLite file path (relative to the working directory or absolute).
+## To use PostgreSQL instead, set a postgres:// or postgresql:// URL or libpq
+## key=value connection string. Changing databases does not transfer data.
+# database_connection = "data/wyrm.db"
+# database_connection = "postgres://wyrm:password@localhost/wyrm"
 # database_pool_size = 30
 
 ## Optional: listener

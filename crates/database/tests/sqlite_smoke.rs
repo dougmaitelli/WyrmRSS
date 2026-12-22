@@ -15,13 +15,20 @@ use database::{
     create_pool,
     establish_sync_connection,
     models::{
+        archive::PostArchive,
         feed::{DisplayMode, Feed, FeedInsertForm, FeedUpdateForm},
+        local_user::{LocalUser, LocalUserInsertForm},
         post::{Post, PostInsertForm},
         session::{AuthMethod, Session, SessionInsertForm},
     },
-    newtypes::{FeedId, Filters, UserId},
+    newtypes::{FeedId, Filters, PostId, UserId},
     run_migrations,
     schema::posts,
+    views::{
+        archive::PostArchiveQuery,
+        fever,
+        post::{PostOrder, PostQuery},
+    },
 };
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
@@ -234,6 +241,38 @@ async fn filters_round_trip_through_json() {
     );
 }
 
+#[tokio::test]
+async fn subscriptions_are_per_user_and_cascade_on_account_deletion() {
+    let db = TestDb::new("owners").await;
+    let other = LocalUser::create(
+        &db.pool,
+        LocalUserInsertForm {
+            username: "reader".into(),
+            password_hash: None,
+            oidc_subject: Some("reader".into()),
+        },
+    )
+    .await
+    .unwrap();
+    let subscribe = |user_id| FeedInsertForm {
+        user_id,
+        folder: Some("News".into()),
+        ..feed_form("https://example.com/shared", None)
+    };
+    let owner_feed = Feed::create(&db.pool, subscribe(UserId(1))).await.unwrap();
+    let other_feed = Feed::create(&db.pool, subscribe(other.id)).await.unwrap();
+    assert_ne!(owner_feed.folder_id, other_feed.folder_id);
+    assert!(Feed::create(&db.pool, subscribe(other.id)).await.is_err());
+
+    LocalUser::delete(&db.pool, other.id).await.unwrap();
+    assert!(matches!(
+        Feed::get(&db.pool, other.id, other_feed.id).await,
+        Err(WyrmError::Database(DatabaseError::NotFound))
+    ));
+    let kept = Feed::get(&db.pool, UserId(1), owner_feed.id).await.unwrap();
+    assert_eq!(kept.folder_id, owner_feed.folder_id);
+}
+
 /// Timestamps are TEXT under sqlite; the strftime defaults in the migration
 /// have to parse back as UTC-aware values via `TimestamptzSqlite`.
 #[tokio::test]
@@ -253,6 +292,106 @@ async fn timestamp_defaults_read_back_as_utc() {
         feed.created_at
     );
     assert!(feed.last_fetched_at.is_none());
+}
+
+// One row per page forces every timestamp (including ties) through a bound cursor.
+// Bound the loop so a repeated page fails instead of hanging.
+async fn assert_pages(pool: &DatabasePool, expected: &[PostId]) {
+    for order in [PostOrder::Oldest, PostOrder::Newest] {
+        let mut post_cursor = None;
+        let mut archive_cursor = None;
+        for i in 0..expected.len() {
+            let id = match order {
+                PostOrder::Oldest => expected[i],
+                PostOrder::Newest => expected[expected.len() - 1 - i],
+            };
+            let page = PostQuery {
+                order: Some(order),
+                cursor: post_cursor,
+                ..Default::default()
+            }
+            .list(pool, UserId(1), 1)
+            .await
+            .unwrap();
+            let archived = PostArchiveQuery {
+                order: Some(order),
+                cursor: archive_cursor,
+                ..Default::default()
+            }
+            .list(pool, UserId(1), 1)
+            .await
+            .unwrap();
+            assert_eq!(page.items[0].id, id);
+            assert_eq!(archived.items[0].id, id);
+            assert_eq!(page.next_page.is_some(), i + 1 < expected.len());
+            assert_eq!(archived.next_page.is_some(), i + 1 < expected.len());
+            post_cursor = page.next_page;
+            archive_cursor = archived.next_page;
+        }
+    }
+}
+
+#[tokio::test]
+async fn default_timestamps_page_posts_and_archives_in_both_orders() {
+    let db = TestDb::new("cursor_defaults").await;
+    let feed = Feed::create(&db.pool, feed_form("https://example.com/feed", None))
+        .await
+        .unwrap();
+    let forms = ["one", "two", "three"].map(|url| post_form(feed.id, url));
+    let posts = Post::create_many(&db.pool, forms.into()).await.unwrap();
+    let mut ids = Vec::new();
+    for post in posts {
+        ids.push(post.id);
+        PostArchive::create(&db.pool, (post, feed.user_id).into())
+            .await
+            .unwrap();
+    }
+    assert_eq!(ids.len(), 3);
+    assert_pages(&db.pool, &ids).await;
+}
+
+#[tokio::test]
+async fn legacy_timestamps_sort_with_diesel_values_and_keep_subsecond_precision() {
+    use diesel::connection::SimpleConnection;
+
+    let db = TestDb::new("cursor_upgrade").await;
+    let mut conn = SqliteConnection::establish(&db.path).unwrap();
+    conn.batch_execute(include_str!(
+        "../../../migrations_sqlite/2026-12-21-000002-0000_sortable_timestamps/down.sql"
+    ))
+    .unwrap();
+    conn.batch_execute(
+        "INSERT INTO feeds (id, user_id, title, url) VALUES (1, 1, 'feed', 'https://example.com');
+         INSERT INTO posts (id, feed_id, created_at) VALUES
+           (1, 1, '2020-01-01T10:00:00.000Z'),
+           (2, 1, '2020-01-01 10:00:00.123001+00:00'),
+           (3, 1, '2020-01-01T10:00:00.123Z'),
+           (4, 1, '2020-01-01 10:00:00.123+00:00');
+         INSERT INTO post_archive (id, user_id, archived_at) SELECT id, 1, created_at FROM posts;
+         INSERT INTO posts (id, feed_id) VALUES (99, 1);
+         DELETE FROM posts WHERE id = 99;",
+    )
+    .unwrap();
+    conn.batch_execute(include_str!(
+        "../../../migrations_sqlite/2026-12-21-000002-0000_sortable_timestamps/up.sql"
+    ))
+    .unwrap();
+    drop(conn);
+
+    assert_pages(&db.pool, &[PostId(1), PostId(3), PostId(4), PostId(2)]).await;
+    let owner = UserId(1);
+    let cutoff = "2020-01-01T10:00:00.123001Z".parse().unwrap();
+    fever::mark_feed_read(&db.pool, owner, FeedId(1), cutoff)
+        .await
+        .unwrap();
+    assert_eq!(Post::expire_read(&db.pool, owner, 1).await.unwrap(), 3);
+    let kept = Post::get(&db.pool, owner, PostId(2)).await.unwrap();
+    assert_eq!(kept.created_at, cutoff);
+
+    let next = Post::create_many(&db.pool, vec![post_form(FeedId(1), "next")])
+        .await
+        .unwrap();
+    assert_eq!(next[0].id, PostId(100));
 }
 
 /// `create_many` inserts row by row on sqlite. It must still honour

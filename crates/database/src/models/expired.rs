@@ -25,16 +25,17 @@ impl ExpiredPost {
         conn: &mut DatabaseConn,
         forms: Vec<ExpiredPostInsertForm>,
     ) -> WyrmResult<usize> {
-        #[cfg(feature = "postgres")]
-        return Self::insert_many_batch(conn, &forms).await;
-        #[cfg(feature = "sqlite")]
-        return Self::insert_many_row_by_row(conn, &forms).await;
+        match conn {
+            #[cfg(feature = "postgres")]
+            DatabaseConn::Postgres(pg) => Self::insert_many_batch(pg, &forms).await,
+            DatabaseConn::Sqlite(sqlite) => Self::insert_many_row_by_row(sqlite, &forms).await,
+        }
     }
 
     /// One multi-row `INSERT ... ON CONFLICT DO NOTHING` statement.
     #[cfg(feature = "postgres")]
     async fn insert_many_batch(
-        conn: &mut DatabaseConn,
+        conn: &mut diesel_async::AsyncPgConnection,
         forms: &[ExpiredPostInsertForm],
     ) -> WyrmResult<usize> {
         diesel::insert_into(expired_posts::table)
@@ -48,9 +49,8 @@ impl ExpiredPost {
     /// diesel's SQLite backend has no `BatchInsert` support for a values list
     /// combined with ON CONFLICT, so insert row by row. Callers already run
     /// this inside a transaction, which is what keeps the batch atomic.
-    #[cfg(feature = "sqlite")]
     async fn insert_many_row_by_row(
-        conn: &mut DatabaseConn,
+        conn: &mut crate::connection::AsyncSqlite,
         forms: &[ExpiredPostInsertForm],
     ) -> WyrmResult<usize> {
         let mut inserted = 0;

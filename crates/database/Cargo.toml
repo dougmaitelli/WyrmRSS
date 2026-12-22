@@ -30,17 +30,11 @@ wyrm_utils = { path = "../utils" }
 # vendored C so the desktop build has no native library to locate or ship.
 libsqlite3-sys = { workspace = true, optional = true }
 
-# `postgres` and `sqlite` are mutually exclusive — `DatabaseConn`/`DatabasePool`
-# resolve to a single connection type, so exactly one must be on. Enforced by a
-# `compile_error!` in src/lib.rs.
-#
-# Cargo unifies features per package across one build graph, so a consumer of
-# this crate that wants sqlite must NOT be a member of the root workspace, or
-# `cargo build --workspace` would turn both features on at once and trip that
-# check. The desktop (tauri) crate therefore declares its own `[workspace]`.
+# The server includes both drivers. Desktop enables only SQLite and needs no libpq.
 [features]
-default = ["postgres"]
+default = ["postgres", "sqlite"]
 postgres = [
+  "sqlite",
   "diesel/postgres",
   "diesel-async/postgres",
   "diesel-derive-enum/postgres",

@@ -89,10 +89,7 @@ impl PostQuery {
         }
 
         if let Some(search) = self.search {
-            query = query.filter(
-                crate::ci_like!(posts::title, format!("%{search}%"))
-                    .or(crate::ci_like!(posts::description, format!("%{search}%"))),
-            );
+            query = filter_search!(conn, query, posts::title, posts::description, search);
         }
 
         if self.bookmarked == Some(true) {

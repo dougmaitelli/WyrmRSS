@@ -24,7 +24,7 @@ pub async fn start_server() -> WyrmResult<()> {
     let mut db_sync_conn = database::establish_sync_connection(&startup_conf)?;
 
     info!("Running database migrations");
-    database::run_migrations(&mut db_sync_conn).map_err(DatabaseError::MigrationError)?;
+    database::run_server_migrations(&mut db_sync_conn).map_err(DatabaseError::MigrationError)?;
 
     info!("Creating database pool");
     let db_pool = database::create_pool(&startup_conf).await?;

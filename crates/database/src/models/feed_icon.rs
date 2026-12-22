@@ -54,7 +54,7 @@ impl FeedIcon {
     /// so an existing row is replaced (`checked_at` bumps either way).
     pub async fn create(pool: &DatabasePool, form: FeedIconInsertForm) -> WyrmResult<()> {
         let mut conn = pool.get().await?;
-        diesel::insert_into(feed_icons::table)
+        let query = diesel::insert_into(feed_icons::table)
             .values(&form)
             .on_conflict(feed_icons::feed_id)
             .do_update()
@@ -62,10 +62,8 @@ impl FeedIcon {
                 feed_icons::data.eq(excluded(feed_icons::data)),
                 feed_icons::content_type.eq(excluded(feed_icons::content_type)),
                 feed_icons::checked_at.eq(diesel::dsl::now),
-            ))
-            .execute(&mut conn)
-            .await
-            .map_err(WyrmError::from)?;
+            ));
+        execute_upsert!(conn, query)?;
         Ok(())
     }
 

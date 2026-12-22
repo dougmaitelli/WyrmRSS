@@ -41,12 +41,14 @@
 
 ## Installation
 
-Try it with Docker Compose (PostgreSQL included):
+For a new installation, use Docker Compose. SQLite data persists in a named volume.
 
 ```bash
 curl -O https://raw.githubusercontent.com/wyrmrss/WyrmRSS/main/templates/docker-compose.yaml
 docker compose up -d
 ```
+
+**Using [PostgreSQL](https://wyrmrss.com/configuration/server/#postgresql)?** Keep your existing database service, volume and `WYRM_DATABASE_CONNECTION`. If you relied on the old default, set `postgres://wyrm:wyrm@localhost/wyrm` explicitly. Omitting the connection now opens SQLite; it doesn't transfer your data.
 
 Then open http://localhost:3000. Other ways to install:
 
@@ -76,7 +78,7 @@ Configuration and guides are on [wyrmrss.com](https://wyrmrss.com):
 | Layer    | Technology                              |
 |----------|-----------------------------------------|
 | Backend  | Rust, Actix-web, Diesel, Tokio          |
-| Database | PostgreSQL (self-hosted) / SQLite (desktop app) |
+| Database | SQLite (default) or PostgreSQL; SQLite only on desktop |
 | Frontend | React, Vite, React Router v7, TanStack Query |
 | Desktop  | Tauri                                   |
 

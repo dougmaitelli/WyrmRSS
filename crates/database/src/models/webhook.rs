@@ -11,12 +11,6 @@ use serde::{Deserialize, Serialize};
 use wyrm_utils::{error::WyrmError, result::WyrmResult};
 
 #[derive(Clone, Debug, DbEnum, Serialize, Deserialize, ts_rs::TS)]
-// See the note on `ReadMode` in models/settings.rs: sqlite needs the derive to
-// generate its own `WebhookKindMapping` rather than reuse a schema type.
-#[cfg_attr(
-    feature = "postgres",
-    ExistingTypePath = "crate::schema::sql_types::WebhookKind"
-)]
 #[serde(rename_all = "snake_case")]
 #[ts(rename_all = "snake_case", export)]
 pub enum WebhookKind {
@@ -97,7 +91,7 @@ impl Webhook {
         let mut conn = pool.get().await?;
         diesel::insert_into(webhooks::table)
             .values(form)
-            .returning(Webhook::as_returning())
+            .returning(crate::connection::returning::<Webhook>())
             .get_result(&mut conn)
             .await
             .map_err(WyrmError::from)
@@ -107,7 +101,7 @@ impl Webhook {
         let mut conn = pool.get().await?;
         diesel::update(Self::owned(form.user_id).find(form.id))
             .set(form)
-            .returning(Webhook::as_returning())
+            .returning(crate::connection::returning::<Webhook>())
             .get_result(&mut conn)
             .await
             .map_err(WyrmError::from)
@@ -120,7 +114,7 @@ impl Webhook {
     ) -> WyrmResult<Self> {
         let mut conn = pool.get().await?;
         diesel::delete(Self::owned(user_id).find(webhook_id))
-            .returning(Self::as_returning())
+            .returning(crate::connection::returning::<Self>())
             .get_result(&mut conn)
             .await
             .map_err(WyrmError::from)
@@ -136,14 +130,13 @@ impl FeedWebhook {
         webhook_id: WebhookId,
     ) -> WyrmResult<()> {
         let mut conn = pool.get().await?;
-        diesel::insert_into(feed_webhooks::table)
+        let query = diesel::insert_into(feed_webhooks::table)
             .values((
                 feed_webhooks::feed_id.eq(feed_id),
                 feed_webhooks::webhook_id.eq(webhook_id),
             ))
-            .on_conflict_do_nothing()
-            .execute(&mut conn)
-            .await?;
+            .on_conflict_do_nothing();
+        execute_upsert!(conn, query)?;
         Ok(())
     }
 

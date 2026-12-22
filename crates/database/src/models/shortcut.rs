@@ -218,18 +218,15 @@ impl ShortcutOverride {
 
     pub async fn create(pool: &DatabasePool, form: ShortcutOverrideInsertForm) -> WyrmResult<()> {
         let mut conn = pool.get().await?;
-        diesel::insert_into(shortcut_overrides::table)
+        let query = diesel::insert_into(shortcut_overrides::table)
             .values(&form)
             .on_conflict((
                 shortcut_overrides::user_id,
                 shortcut_overrides::shortcut_action,
             ))
             .do_update()
-            .set(shortcut_overrides::key.eq(excluded(shortcut_overrides::key)))
-            .returning(ShortcutOverride::as_returning())
-            .get_result(&mut conn)
-            .await
-            .map_err(WyrmError::from)?;
+            .set(shortcut_overrides::key.eq(excluded(shortcut_overrides::key)));
+        execute_upsert!(conn, query)?;
         Ok(())
     }
 

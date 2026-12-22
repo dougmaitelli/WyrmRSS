@@ -15,10 +15,6 @@ use wyrm_utils::{
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, DbEnum, Serialize, Deserialize, ts_rs::TS)]
-#[cfg_attr(
-    feature = "postgres",
-    ExistingTypePath = "crate::schema::sql_types::RegistrationMode"
-)]
 #[serde(rename_all = "snake_case")]
 #[ts(rename_all = "snake_case", export)]
 pub enum RegistrationMode {
@@ -74,7 +70,7 @@ impl LocalInstance {
         let mut conn = pool.get().await?;
         diesel::update(local_instance::table)
             .set(form)
-            .returning(Self::as_returning())
+            .returning(crate::connection::returning::<Self>())
             .get_result(&mut conn)
             .await
             .map_err(WyrmError::from)

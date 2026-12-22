@@ -108,7 +108,7 @@ impl LocalUser {
     ) -> WyrmResult<Self> {
         diesel::update(local_users::table.find(id))
             .set(form)
-            .returning(Self::as_returning())
+            .returning(crate::connection::returning::<Self>())
             .get_result(conn)
             .await
             .map_err(WyrmError::from)
@@ -121,9 +121,9 @@ impl LocalUser {
         let conn = &mut *pool;
 
         conn.transaction(async |conn| {
-            let user = diesel::insert_into(local_users::table)
+            let user: Self = diesel::insert_into(local_users::table)
                 .values(&form)
-                .returning(Self::as_returning())
+                .returning(crate::connection::returning::<Self>())
                 .get_result(conn)
                 .await?;
             Settings::create_default(conn, user.id).await?;
@@ -142,7 +142,7 @@ impl LocalUser {
             Self::ensure_another_admin(conn, id).await?;
 
             diesel::delete(local_users::table.find(id))
-                .returning(Self::as_returning())
+                .returning(crate::connection::returning::<Self>())
                 .get_result(conn)
                 .await
                 .map_err(WyrmError::from)
@@ -163,7 +163,7 @@ impl LocalUser {
 
             diesel::update(local_users::table.find(id))
                 .set(local_users::is_admin.eq(is_admin))
-                .returning(Self::as_returning())
+                .returning(crate::connection::returning::<Self>())
                 .get_result(conn)
                 .await
                 .map_err(WyrmError::from)
@@ -180,9 +180,11 @@ impl LocalUser {
 
         // Locks the admin rows, so two admins removing themselves at once can't both pass.
         // SQLite has no row locks but only allows one writer at a time.
-        #[cfg(feature = "postgres")]
-        let admins = admins.for_update();
-        let admin_ids: Vec<UserId> = admins.load(conn).await?;
+        let admin_ids: Vec<UserId> = match conn {
+            #[cfg(feature = "postgres")]
+            DatabaseConn::Postgres(pg) => admins.for_update().load(pg).await?,
+            DatabaseConn::Sqlite(sqlite) => admins.load(sqlite).await?,
+        };
 
         if admin_ids == [id] {
             return Err(ConflictError::LastAdmin.into());

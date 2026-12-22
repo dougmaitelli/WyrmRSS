@@ -17,7 +17,8 @@ LABEL org.opencontainers.image.source="https://github.com/wyrmrss/WyrmRSS"
 RUN apt-get update \
   && apt-get install -y --no-install-recommends libpq5 ca-certificates \
   && rm -rf /var/lib/apt/lists/* \
-  && groupadd -r wyrm && useradd -r -g wyrm wyrm
+  && groupadd -r wyrm && useradd -r -g wyrm wyrm \
+  && install -d -o wyrm -g wyrm -m 0700 /app/data
 COPY --from=builder /app/target/release/wyrm-server /usr/local/bin/wyrm-server
 WORKDIR /app
 

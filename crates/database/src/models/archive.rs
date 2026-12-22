@@ -73,7 +73,7 @@ impl PostArchive {
         conn.transaction(async |conn| {
             let archived = diesel::insert_into(post_archive::table)
                 .values(form)
-                .returning(PostArchive::as_returning())
+                .returning(crate::connection::returning::<PostArchive>())
                 .get_result(conn)
                 .await?;
 
@@ -119,6 +119,7 @@ impl PostArchive {
 
 #[derive(Insertable)]
 #[diesel(table_name = crate::schema::post_archive)]
+#[diesel(treat_none_as_default_value = false)]
 #[diesel(check_for_backend(crate::Backend))]
 pub struct PostArchiveInsertForm {
     pub id: PostId,

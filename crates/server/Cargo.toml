@@ -23,11 +23,12 @@ database = { path = "../database", default-features = false }
 wyrm_utils = { path = "../utils" }
 wyrm-rss = { path = "../rss", default-features = false }
 
-# Backend selection for the whole tree lands here. `cargo run` keeps postgres;
-# the desktop build uses `--no-default-features --features sqlite`. Not
-# documented as a deployment option -- sqlite exists for the desktop app.
+[dev-dependencies]
+reqwest = { workspace = true, features = ["json"] }
+serde_json = { workspace = true }
+
 [features]
-default = ["postgres", "oidc"]
+default = ["postgres", "sqlite", "oidc"]
 oidc = ["api_routes/oidc", "wyrm_auth/oidc"]
 postgres = [
   "database/postgres",

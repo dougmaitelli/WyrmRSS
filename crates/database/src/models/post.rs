@@ -94,12 +94,26 @@ impl Post {
 
     pub async fn create(pool: &DatabasePool, form: PostInsertForm) -> WyrmResult<()> {
         let mut conn = pool.get().await?;
-        diesel::insert_into(posts::table)
-            .values(form)
-            .on_conflict((posts::feed_id, posts::url))
-            .do_nothing()
-            .execute(&mut conn)
-            .await?;
+        match &mut *conn {
+            #[cfg(feature = "postgres")]
+            DatabaseConn::Postgres(pg) => {
+                use crate::pg_schema::posts;
+                diesel::insert_into(posts::table)
+                    .values(form)
+                    .on_conflict((posts::feed_id, posts::url))
+                    .do_nothing()
+                    .execute(pg)
+                    .await?;
+            }
+            DatabaseConn::Sqlite(sqlite) => {
+                diesel::insert_into(posts::table)
+                    .values(form)
+                    .on_conflict((posts::feed_id, posts::url))
+                    .do_nothing()
+                    .execute(sqlite)
+                    .await?;
+            }
+        }
         Ok(())
     }
 
@@ -142,23 +156,40 @@ impl Post {
             None => true,
         });
 
-        #[cfg(feature = "postgres")]
-        return Self::insert_many_batch(&mut conn, &forms).await;
-        #[cfg(feature = "sqlite")]
-        return Self::insert_many_row_by_row(&mut conn, &forms).await;
+        match &mut *conn {
+            #[cfg(feature = "postgres")]
+            DatabaseConn::Postgres(pg) => Self::insert_many_batch(pg, &forms).await,
+            DatabaseConn::Sqlite(sqlite) => Self::insert_many_row_by_row(sqlite, &forms).await,
+        }
     }
 
     /// One multi-row `INSERT ... ON CONFLICT DO NOTHING RETURNING` statement.
     #[cfg(feature = "postgres")]
     async fn insert_many_batch(
-        conn: &mut DatabaseConn,
+        conn: &mut diesel_async::AsyncPgConnection,
         forms: &[PostInsertForm],
     ) -> WyrmResult<Vec<Post>> {
+        use crate::pg_schema::posts;
         diesel::insert_into(posts::table)
             .values(forms)
             .on_conflict((posts::feed_id, posts::url))
             .do_nothing()
-            .returning(Post::as_select())
+            .returning((
+                posts::id,
+                posts::feed_id,
+                posts::title,
+                posts::url,
+                posts::thumbnail_url,
+                posts::authors,
+                posts::published_at,
+                posts::updated_at,
+                posts::description,
+                posts::content,
+                posts::bookmarked,
+                posts::is_read,
+                posts::is_archived,
+                posts::created_at,
+            ))
             .get_results(conn)
             .await
             .map_err(WyrmError::from)
@@ -169,9 +200,8 @@ impl Post {
     /// `DEFAULT` keyword inside a multi-row insert. One statement per row
     /// keeps `None` meaning "use the column default" exactly as on postgres.
     /// Wrapped in a transaction so a mid-batch failure inserts nothing.
-    #[cfg(feature = "sqlite")]
     async fn insert_many_row_by_row(
-        conn: &mut DatabaseConn,
+        conn: &mut crate::connection::AsyncSqlite,
         forms: &[PostInsertForm],
     ) -> WyrmResult<Vec<Post>> {
         conn.transaction(async |conn| {
@@ -183,7 +213,7 @@ impl Post {
                     .values(form)
                     .on_conflict((posts::feed_id, posts::url))
                     .do_nothing()
-                    .returning(Post::as_select())
+                    .returning(crate::connection::returning::<Post>())
                     .get_result(conn)
                     .await
                     .optional()
@@ -199,7 +229,7 @@ impl Post {
         let mut conn = pool.get().await?;
         diesel::update(posts::table.find(form.id))
             .set(form)
-            .returning(Post::as_select())
+            .returning(crate::connection::returning::<Post>())
             .get_result::<Self>(&mut conn)
             .await
             .map_err(WyrmError::from)
@@ -209,7 +239,7 @@ impl Post {
         let mut conn = pool.get().await?;
         diesel::update(posts::table.find(post_id))
             .set(posts::is_read.eq(diesel::dsl::not(posts::is_read)))
-            .returning(Post::as_select())
+            .returning(crate::connection::returning::<Post>())
             .get_result::<Self>(&mut conn)
             .await
             .map_err(WyrmError::from)
@@ -299,7 +329,7 @@ impl Post {
         conn.transaction(async |conn| {
             let post: Self = diesel::update(Self::owned(user_id).find(form.id))
                 .set(form)
-                .returning(Post::as_select())
+                .returning(crate::connection::returning::<Post>())
                 .get_result(conn)
                 .await?;
 
@@ -378,6 +408,7 @@ pub struct PostUpdateForm {
 
 #[derive(Insertable)]
 #[diesel(table_name = crate::schema::posts)]
+#[cfg_attr(feature = "postgres", diesel(table_name = crate::pg_schema::posts))]
 #[diesel(check_for_backend(crate::Backend))]
 pub struct PostInsertForm {
     pub feed_id: FeedId,

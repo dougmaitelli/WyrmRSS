@@ -143,17 +143,17 @@ pub async fn mark_group_read(
     before: DateTime<Utc>,
 ) -> WyrmResult<()> {
     let mut conn = pool.get().await?;
-    let mut feed_ids = non_radar_feed_ids().into_boxed();
-    if let Some(folder_id) = folder_id {
-        feed_ids = feed_ids.filter(feeds::folder_id.eq(folder_id));
-    }
-    diesel::update(Post::owned(user_id))
-        .filter(posts::feed_id.eq_any(feed_ids))
+    let mut query = diesel::update(Post::owned(user_id))
         .filter(posts::is_read.eq(false))
         .filter(posts::created_at.lt(before))
         .set(posts::is_read.eq(true))
-        .execute(&mut conn)
-        .await?;
+        .into_boxed();
+    let feed_ids = non_radar_feed_ids();
+    query = match folder_id {
+        Some(id) => query.filter(posts::feed_id.eq_any(feed_ids.filter(feeds::folder_id.eq(id)))),
+        None => query.filter(posts::feed_id.eq_any(feed_ids)),
+    };
+    query.execute(&mut conn).await?;
     Ok(())
 }
 
@@ -237,7 +237,7 @@ mod tests {
         let mut conn = pool.get().await.expect("should get conn");
         diesel::update(feeds::table.find(feed.id))
             .set(feeds::display_mode.eq(DisplayMode::Radar))
-            .returning(Feed::as_returning())
+            .returning(crate::connection::returning::<Feed>())
             .get_result(&mut conn)
             .await
             .expect("should switch feed to Radar")

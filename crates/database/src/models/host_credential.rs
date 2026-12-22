@@ -14,12 +14,6 @@ use wyrm_utils::{error::WyrmError, result::WyrmResult};
 /// - `BasicAuth`: `Authorization: Basic`, from `name` (username) and `secret` (password).
 /// - `CustomHeader`: a `name: secret` header, e.g. `x-api-key` or `Authorization: Bearer …`.
 #[derive(Clone, Debug, DbEnum, Serialize, Deserialize, ts_rs::TS)]
-// See the note on `ReadMode` in models/settings.rs: sqlite needs the derive to
-// generate its own `HostCredentialKindMapping` rather than reuse a schema type.
-#[cfg_attr(
-    feature = "postgres",
-    ExistingTypePath = "crate::schema::sql_types::HostCredentialKind"
-)]
 #[serde(rename_all = "snake_case")]
 #[ts(rename_all = "snake_case", export)]
 pub enum HostCredentialKind {
@@ -100,7 +94,7 @@ impl HostCredential {
         let mut conn = pool.get().await?;
         diesel::insert_into(host_credentials::table)
             .values(form)
-            .returning(HostCredential::as_returning())
+            .returning(crate::connection::returning::<HostCredential>())
             .get_result(&mut conn)
             .await
             .map_err(WyrmError::from)
@@ -110,7 +104,7 @@ impl HostCredential {
         let mut conn = pool.get().await?;
         diesel::update(Self::owned(form.user_id).find(form.id))
             .set(form)
-            .returning(HostCredential::as_returning())
+            .returning(crate::connection::returning::<HostCredential>())
             .get_result(&mut conn)
             .await
             .map_err(WyrmError::from)
@@ -123,7 +117,7 @@ impl HostCredential {
     ) -> WyrmResult<Self> {
         let mut conn = pool.get().await?;
         diesel::delete(Self::owned(user_id).find(id))
-            .returning(Self::as_returning())
+            .returning(crate::connection::returning::<Self>())
             .get_result(&mut conn)
             .await
             .map_err(WyrmError::from)

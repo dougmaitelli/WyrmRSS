@@ -93,7 +93,7 @@ impl Folder {
                     user_id,
                     name: name.into(),
                 })
-                .returning(Folder::as_returning())
+                .returning(crate::connection::returning::<Folder>())
                 .get_result(&mut *conn)
                 .await
                 .map_err(WyrmError::from),
@@ -123,7 +123,7 @@ impl Folder {
         let mut conn = pool.get().await?;
         diesel::update(Self::owned(form.user_id).find(form.id))
             .set(form)
-            .returning(Folder::as_returning())
+            .returning(crate::connection::returning::<Folder>())
             .get_result(&mut conn)
             .await
             .map_err(WyrmError::from)
@@ -132,7 +132,7 @@ impl Folder {
     pub async fn delete(pool: &DatabasePool, user_id: UserId, id: FolderId) -> WyrmResult<Self> {
         let mut conn = pool.get().await?;
         diesel::delete(Self::owned(user_id).find(id))
-            .returning(Self::as_returning())
+            .returning(crate::connection::returning::<Self>())
             .get_result(&mut conn)
             .await
             .map_err(WyrmError::from)

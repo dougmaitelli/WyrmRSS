@@ -17,7 +17,13 @@ Install Wyrm using Docker compose.
 
 ## Compose
 
-Everything you need to run Wyrm is there, including PostgreSQL itself. You can also use your own database.
+:::caution[Upgrading a PostgreSQL installation?]
+Back up your database and keep your existing Compose file, including the database service, volume and `WYRM_DATABASE_CONNECTION`. Don't replace it with the new example: that would start a separate SQLite database, not migrate your data.
+:::
+
+For a new installation, the server stores SQLite at `/app/data/wyrm.db` in the `wyrm_sqlite` named volume. It survives container replacement. Don't run `docker compose down -v` unless you intend to delete the volume.
+
+To use [PostgreSQL](/configuration/server/#postgresql), set `WYRM_DATABASE_CONNECTION` on `wyrm-server` to your database URL, for example `postgres://wyrm:password@db.example.com/wyrm`. Use a hostname reachable from the container. No different server image is needed.
 
 <Code code={compose} lang="yaml" title="docker-compose.yaml" />
 

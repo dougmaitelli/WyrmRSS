@@ -1,21 +1,4 @@
 services:
-  wyrm-db:
-    image: postgres:18
-    container_name: wyrm-db
-    environment:
-      POSTGRES_USER: wyrm
-      POSTGRES_PASSWORD: wyrm
-      POSTGRES_DB: wyrm
-    volumes:
-      - wyrm_data:/var/lib/postgresql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U wyrm -d wyrm -h 127.0.0.1"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
-    restart: unless-stopped
-
   wyrm-server:
     image: ghcr.io/wyrmrss/wyrm-server:latest
     container_name: wyrm-server
@@ -24,8 +7,9 @@ services:
       WYRM_PUBLIC_URL: "http://localhost:3000"
       # these are optional, set to their default values
       WYRM_PORT: 3001
-      WYRM_DATABASE_CONNECTION: "postgres://wyrm:wyrm@wyrm-db/wyrm"
       WYRM_DATABASE_POOL_SIZE: 30
+      # SQLite uses /app/data/wyrm.db by default. To use an existing PostgreSQL database:
+      # WYRM_DATABASE_CONNECTION: "postgres://wyrm:password@db.example.com/wyrm"
     healthcheck:
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/3001"]
       interval: 5s
@@ -33,9 +17,7 @@ services:
       retries: 10
     volumes:
       - ./config:/app/config
-    depends_on:
-      wyrm-db:
-        condition: service_healthy
+      - wyrm_sqlite:/app/data
     restart: unless-stopped
 
   wyrm-ui:
@@ -52,4 +34,4 @@ services:
     restart: unless-stopped
 
 volumes:
-  wyrm_data:
+  wyrm_sqlite:

@@ -29,6 +29,7 @@ jobs:
               - '**/Cargo.lock'
               - 'migrations/**'
               - 'migrations_sqlite/**'
+              - 'migrations_sqlite_server/**'
               - 'crates/database/src/schema_sqlite.patch'
               - 'diesel.toml'
             frontend:
@@ -39,6 +40,7 @@ jobs:
             migrations:
               - 'migrations/**'
               - 'migrations_sqlite/**'
+              - 'migrations_sqlite_server/**'
 
   backend:
     needs: [changes]
@@ -77,11 +79,15 @@ jobs:
         env:
           WYRM_DATABASE_CONNECTION: postgres://wyrm:wyrm@localhost:5432/wyrm
           WYRM_PUBLIC_URL: http://localhost:3001
+      - name: Test existing PostgreSQL deployment
+        run: |
+          docker exec "${{ job.services.postgres.id }}" createdb -U wyrm wyrm_runtime_test
+          cargo test --test runtime_storage -- --ignored
+        env:
+          WYRM_TEST_POSTGRES_PORT: 5432
       # Needs no service container -- the tests run against temp files.
-      - name: Test sqlite backend
+      - name: Test desktop SQLite backend
         run: cargo test -p database --no-default-features --features sqlite --verbose
-      - name: Check sqlite server build
-        run: cargo check -p wyrm_server --no-default-features --features sqlite
 
   migrations:
     needs: [changes]
@@ -101,9 +107,9 @@ jobs:
           sudo make install
           pg_format --version
       - name: Format migrations
-        run: find migrations migrations_sqlite -type f -name '*.sql' -exec pg_format -i {} +
+        run: find migrations migrations_sqlite migrations_sqlite_server -type f -name '*.sql' -exec pg_format -i {} +
       - name: Check formatting
-        run: git diff --exit-code migrations migrations_sqlite
+        run: git diff --exit-code migrations migrations_sqlite migrations_sqlite_server
 
   frontend:
     needs: [changes]
