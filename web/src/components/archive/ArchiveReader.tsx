@@ -11,6 +11,7 @@ import { ReaderPane } from "../layout/ReaderPane";
 import { SanitizedHtml } from "../common/SanitizedHtml";
 import { HlsVideo } from "../common/HlsVideo";
 import { PostSource } from "../posts/PostSource";
+import { ShareByEmail } from "../posts/ShareByEmail";
 import type { PostId } from "../../types/PostId";
 
 interface Props {
@@ -54,6 +55,9 @@ export function ArchiveReader({ postId, onClose, width }: Props) {
       >
         <TbArchiveOff />
       </button>
+      {(archive.url || body) && (
+        <ShareByEmail title={archive.title} url={archive.url} bodyRef={bodyRef} />
+      )}
       {rawBody && <PostSource html={rawBody} />}
     </>
   );

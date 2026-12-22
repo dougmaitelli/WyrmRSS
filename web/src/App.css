@@ -1762,8 +1762,8 @@ body.reader-resizing {
   position: relative;
   display: flex;
   justify-content: center;
-  padding: 8px 12px;
-  /* border-bottom: 1px solid var(--border); */
+  /* Leave room for the close button even at the narrowest reader width. */
+  padding: 8px 48px;
   flex-shrink: 0;
 
   > .pane-reader-close {
@@ -1792,6 +1792,7 @@ body.reader-resizing {
 
 .pane-reader-read,
 .pane-reader-bookmark,
+.pane-reader-share,
 .pane-reader-source,
 .pane-reader-archive {
   background: none;
@@ -1800,7 +1801,8 @@ body.reader-resizing {
   font-size: 1.11rem;
   line-height: 1;
   color: var(--text);
-  padding: 2px 10px;
+  width: 40px;
+  padding: 2px 0;
   border-radius: 4px;
   transition: color 0.15s, background 0.15s;
 
@@ -2886,6 +2888,7 @@ body.reader-resizing {
 
   .pane-reader-read,
   .pane-reader-bookmark,
+  .pane-reader-share,
   .pane-reader-source,
   .pane-reader-archive {
     min-width: 48px;

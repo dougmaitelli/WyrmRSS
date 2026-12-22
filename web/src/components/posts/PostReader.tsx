@@ -16,6 +16,7 @@ import { ReaderPane } from "../layout/ReaderPane";
 import { SanitizedHtml } from "../common/SanitizedHtml";
 import { HlsVideo } from "../common/HlsVideo";
 import { PostSource } from "./PostSource";
+import { ShareByEmail } from "./ShareByEmail";
 import type { PostId } from "../../types/PostId";
 import { useFeed } from "../../hooks/useFeeds";
 import { Link } from "react-router";
@@ -129,6 +130,9 @@ export function PostReader({ postId, onClose, width }: Props) {
       >
         {post.bookmarked ? <TbBookmarkFilled /> : <TbBookmark />}
       </button>
+      {(post.url || body) && (
+        <ShareByEmail title={post.title} url={post.url} bodyRef={bodyRef} />
+      )}
       {rawBody && <PostSource html={rawBody} />}
     </>
   );
