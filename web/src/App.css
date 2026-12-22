@@ -1935,6 +1935,11 @@ body.reader-resizing {
   background: #000;
 }
 
+/* Preserve line breaks in plain-text YouTube descriptions, not HTML from linking feeds. */
+.post-reader-youtube + .post-reader-body:not(:has(> *)) {
+  white-space: pre-wrap;
+}
+
 .post-reader-body {
   font-size: var(--reader-font-size, 0.88rem);
   line-height: var(--reader-line-height, 1.8);

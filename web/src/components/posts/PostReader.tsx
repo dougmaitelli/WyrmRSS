@@ -173,12 +173,7 @@ export function PostReader({ postId, onClose, width }: Props) {
             </div>
           )}
           {video && <HlsVideo src={video.src} poster={video.poster} />}
-          {body && !youtubeId && (
-            <SanitizedHtml ref={bodyRef} className="post-reader-body" html={body} />
-          )}
-          {body && youtubeId && (
-            <p className="post-reader-body" style={{ whiteSpace: "pre-wrap" }}>{body}</p>
-          )}
+          {body && <SanitizedHtml ref={bodyRef} className="post-reader-body" html={body} />}
         </div>
       )}
     </ReaderPane>
