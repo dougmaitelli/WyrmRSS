@@ -21,6 +21,7 @@ import type { PostId } from "../../types/PostId";
 import { useFeed } from "../../hooks/useFeeds";
 import { Link } from "react-router";
 import { useFolder } from "../../hooks/useFolders";
+import { useIsMobile } from "../../hooks/useIsMobile";
 
 interface Props {
   postId: PostId | null;
@@ -92,6 +93,8 @@ export function PostReader({ postId, onClose, width }: Props) {
   const bodyRef = useRef<HTMLDivElement>(null);
   useWideImages(bodyRef, post?.id);
 
+  const isMobile = useIsMobile();
+
   if (!postId) return null;
 
   const rawBody = post?.content ?? post?.description;
@@ -130,10 +133,10 @@ export function PostReader({ postId, onClose, width }: Props) {
       >
         {post.bookmarked ? <TbBookmarkFilled /> : <TbBookmark />}
       </button>
-      {(post.url || body) && (
-        <ShareByEmail title={post.title} url={post.url} bodyRef={bodyRef} />
-      )}
-      {rawBody && <PostSource html={rawBody} />}
+
+      <ShareByEmail title={post.title} url={post.url} bodyRef={bodyRef} />
+
+      {!isMobile && rawBody && <PostSource html={rawBody} />}
     </>
   );
 
